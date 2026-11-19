@@ -13,6 +13,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { POLITIQUE_DES_PERMISSIONS } from '@neon-ninja/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { ReponseDeSante } from './fichiers.js';
@@ -90,6 +91,8 @@ describe('le service des fichiers', () => {
     expect(await reponse.text()).toContain('Page du jeu');
     expect(reponse.headers.get('content-security-policy')).toBe(POLITIQUE_DE_CONTENU);
     expect(reponse.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(reponse.headers.get('permissions-policy')).toBe(POLITIQUE_DES_PERMISSIONS);
+    expect(reponse.headers.get('cross-origin-opener-policy')).toBe('same-origin');
     expect(reponse.headers.get('x-powered-by')).toBeNull();
   });
 

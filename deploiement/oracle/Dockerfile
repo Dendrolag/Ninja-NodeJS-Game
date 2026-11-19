@@ -27,8 +27,12 @@ RUN --mount=type=cache,id=pnpm,target=/root/.cache/pnpm \
 ARG VERSION_DU_JEU
 RUN test -n "$VERSION_DU_JEU"
 
+# Le serveur n'ecoute que la machine elle-meme (reseau de l'hote, voir neon-ninja.sh):
+# seul Caddy le joint. Joint directement, il croirait un X-Forwarded-For ecrit par
+# n'importe qui (audit de securite du 19 novembre 2026).
 ENV NODE_ENV=production \
     SERVIR_LA_PAGE=non \
+    ADRESSE_D_ECOUTE=127.0.0.1 \
     VERSION_DU_JEU=$VERSION_DU_JEU
 
 # Le serveur ne tourne pas en administrateur.

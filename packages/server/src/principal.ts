@@ -19,8 +19,11 @@
  */
 
 import { existsSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { LIMITES_CONNEXIONS } from '@neon-ninja/shared';
 
 import type { BaseOuverte } from './base/connexion.js';
 import { ouvrirBase } from './base/connexion.js';
@@ -86,6 +89,24 @@ function mandatairesDeConfiance(brut: string | undefined): number {
   }
 
   return nombre;
+}
+
+/**
+ * Lit l'adresse d'ecoute, toutes les interfaces par defaut. Voir OptionsServeur.
+ *
+ * Seule une adresse IP est acceptee: un nom mal ecrit ferait ecouter ailleurs qu'on ne le
+ * croit, ou nulle part.
+ */
+function adresseDEcoute(brut: string | undefined): string | undefined {
+  if (brut === undefined || brut.trim() === '') {
+    return undefined;
+  }
+
+  if (isIP(brut.trim()) === 0) {
+    throw new Error(`ADRESSE_D_ECOUTE doit etre une adresse IP, recu « ${brut} ».`);
+  }
+
+  return brut.trim();
 }
 
 /** Lit la version du jeu, absente en developpement. Voir OptionsServeur. */
@@ -169,6 +190,7 @@ const base = baseDesComptes(process.env['DATABASE_URL']);
 const terrains = new ChargeurDeTerrain();
 terrains.prechargerTout();
 const metriques = portDesMetriques(process.env['PORT_DES_METRIQUES']);
+const ecoute = adresseDEcoute(process.env['ADRESSE_D_ECOUTE']);
 // La surveillance de la production (etape 5.15): elle ecrit ses episodes sur la sortie
 // standard, que l'agent de la machine suit, et ses compteurs sur la route locale.
 const surveillance =
@@ -184,6 +206,9 @@ const serveur = await demarrerServeur(portDemande(process.env['PORT']), {
   originesAutorisees: originesAutorisees(process.env['ORIGINES_AUTORISEES']),
   terrains,
   mandatairesDeConfiance: mandatairesDeConfiance(process.env['MANDATAIRES_DE_CONFIANCE']),
+  // Un serveur reel borne les connexions de chaque adresse (gardeDesConnexions.ts).
+  limitesDeConnexion: LIMITES_CONNEXIONS,
+  ...(ecoute === undefined ? {} : { adresseDEcoute: ecoute }),
   ...(fichiers === undefined ? {} : { fichiers }),
   ...(version === undefined ? {} : { version }),
   ...(base === undefined ? {} : { comptes: new Authentification({ db: base.db }) }),

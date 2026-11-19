@@ -363,6 +363,36 @@ export const LIMITES_DEBIT = {
   autresActions: { parSeconde: 5, rafale: 10 } satisfies LimiteDebit,
 } as const;
 
+/** Les limites des connexions reseau d'une meme adresse. */
+export interface LimitesDeConnexion {
+  /** Connexions ouvertes en meme temps depuis une meme adresse. */
+  readonly simultanees: number;
+  /** Ouvertures de connexion depuis une meme adresse, en seau a jetons. */
+  readonly ouvertures: LimiteDebit;
+}
+
+/**
+ * Combien de connexions au jeu une meme adresse peut tenir et ouvrir (audit de securite du
+ * 19 novembre 2026).
+ *
+ * LIMITES_DEBIT protege le serveur d'une connexion bavarde, pas d'un client qui en ouvre
+ * des centaines: chacune a ses propres seaux, peut creer sa partie et la lancer seule, et
+ * le serveur ne tient qu'une vingtaine de parties pleines par processus
+ * (docs/mesures/charge-serveur.md). Chaque ouverture qui presente un jeton interroge en
+ * outre la base. Ces limites bornent donc ce qu'une seule adresse peut couter.
+ *
+ * DOUZE EN MEME TEMPS: une soiree entre amis derriere la meme box, chacun sur son
+ * telephone, avec un onglet de trop. Une adresse IPv6 compte pour son reseau entier, un
+ * prefixe de 64 bits (adresses.ts, dans le serveur): un abonne en recoit des milliards.
+ *
+ * TRENTE OUVERTURES D'UN COUP, PUIS UNE PAR SECONDE: le retour de toute une soiree apres
+ * un redemarrage du serveur passe, une inondation de demandes de session non.
+ */
+export const LIMITES_CONNEXIONS = {
+  simultanees: 12,
+  ouvertures: { parSeconde: 1, rafale: 30 } satisfies LimiteDebit,
+} as const satisfies LimitesDeConnexion;
+
 /**
  * Combien de tentatives d'inscription et de connexion sont admises (etape 3.2).
  *

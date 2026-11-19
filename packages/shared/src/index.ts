@@ -76,7 +76,7 @@ export {
 } from './among.js';
 export { creerAlea, element, entier, nombre, reel } from './alea.js';
 
-export type { Intervalle, LimiteDebit } from './bornes.js';
+export type { Intervalle, LimiteDebit, LimitesDeConnexion } from './bornes.js';
 export {
   BORNES_AMITIES,
   BORNES_CHAT,
@@ -90,6 +90,7 @@ export {
   BORNES_ROOM,
   DELAI_DE_RETOUR_MS,
   LIMITES_COMPTES,
+  LIMITES_CONNEXIONS,
   LIMITES_DEBIT,
 } from './bornes.js';
 
@@ -152,7 +153,12 @@ export {
   xpDuNiveau,
 } from './progression.js';
 
-export { origineValide, politiqueDeContenu } from './page.js';
+export {
+  POLITIQUE_DES_PERMISSIONS,
+  entetesDeLaPage,
+  origineValide,
+  politiqueDeContenu,
+} from './page.js';
 
 export {
   LIBELLE_DE_DEVELOPPEMENT,

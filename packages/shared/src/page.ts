@@ -98,3 +98,36 @@ function adressesDuServeur(serveurDeJeu: string | undefined): readonly string[] 
 
   return [serveurDeJeu, `${protocole === 'https' ? 'wss' : 'ws'}://${hote}`];
 }
+
+/**
+ * Les fonctions du navigateur que la page refuse a elle-meme et a tout ce qu'elle
+ * contiendrait (audit de securite du 19 novembre 2026): le jeu ne se sert ni de la camera,
+ * ni du micro, ni de la position, ni du paiement, ni de l'USB. Seules des fonctions que tout
+ * navigateur reconnait sont nommees: une fonction inconnue fait ecrire une erreur dans la
+ * console, que les scenarios de bout en bout prendraient pour une panne.
+ */
+export const POLITIQUE_DES_PERMISSIONS =
+  'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
+
+/**
+ * Les en-tetes de securite de la page du jeu, ou qu'elle soit servie: par le serveur de
+ * jeu en developpement (fichiers.ts), par Vercel en production (sortieVercel.ts).
+ *
+ *   - la politique de securite du contenu, ci-dessus;
+ *   - un fichier est ce que son type annonce, jamais un texte lu comme un script;
+ *   - aucune adresse de la page ne part vers les sites qu'elle lie;
+ *   - les fonctions du navigateur dont le jeu n'a pas l'usage sont refusees;
+ *   - une page d'un autre site qui ouvrirait le jeu dans une fenetre n'en garde aucune
+ *     prise (Cross-Origin-Opener-Policy): elle ne peut ni la lire, ni la piloter.
+ *
+ * @param serveurDeJeu Voir politiqueDeContenu.
+ */
+export function entetesDeLaPage(serveurDeJeu?: string): Readonly<Record<string, string>> {
+  return {
+    'Content-Security-Policy': politiqueDeContenu(serveurDeJeu),
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': POLITIQUE_DES_PERMISSIONS,
+    'Cross-Origin-Opener-Policy': 'same-origin',
+  };
+}

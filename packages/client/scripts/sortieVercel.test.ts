@@ -34,6 +34,8 @@ describe('configurationVercel', () => {
         'Content-Security-Policy': politiqueDeContenu(SERVEUR),
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+        'Cross-Origin-Opener-Policy': 'same-origin',
       },
       continue: true,
     });

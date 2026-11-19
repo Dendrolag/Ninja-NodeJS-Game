@@ -21,6 +21,11 @@ on:
         options: [render, oracle]
         required: true
 
+# Le jeton de GitHub ne sert qu'a lire le depot: les mises en ligne passent par les
+# secrets de leurs hebergeurs, jamais par lui (audit de securite du 19 novembre 2026).
+permissions:
+  contents: read
+
 env:
   NODE_VERSION: '24'
 

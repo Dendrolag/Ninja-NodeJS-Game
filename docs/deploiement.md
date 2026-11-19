@@ -232,6 +232,8 @@ Sur Render, en secours, rien n'a changé. Pour le vérifier après un changement
 
 Sur la machine Oracle (étape 5.9), un seul mandataire, Caddy, qui remplace l'en-tête par l'adresse de celui qui se connecte : `MANDATAIRES_DE_CONFIANCE` y vaut **1**. Mesuré le 4 octobre 2026 par la même procédure : l'adresse publique du poste de mesure, avec et sans en-tête inventé.
 
+**Un mauvais réglage coupe désormais le jeu, pas seulement les comptes** (audit de sécurité du 19 novembre 2026). Les connexions au jeu sont limitées par adresse : douze en même temps, trente ouvertes d'un coup puis une par seconde (`LIMITES_CONNEXIONS`, paquet partagé), une adresse IPv6 comptant pour son réseau de 64 bits. L'adresse est lue à travers les mêmes mandataires de confiance. Avec un réglage trop bas, tous les joueurs auraient l'adresse d'un mandataire et se partageraient ces douze places : le treizième joueur ne joindrait plus le jeu. Après tout changement d'hébergement ou de mandataires, refaire la mesure ci-dessus avant d'ouvrir au public.
+
 ## La machine Oracle
 
 Mise en place le 4 octobre 2026 pour un essai (étape 5.9, `docs/plan/etape-5-9.md`), à côté de la production, sur une copie de sa base. **Production depuis le 5 octobre 2026** (étape 5.13, `docs/plan/etape-5-13.md`), sur décision du porteur du projet après les mesures de l'essai (`docs/mesures/charge-serveur.md`, section 26) : aucun battement en retard là où Render en avait, 24 parties pleines tenues, et pas de mise en veille. Render reste en secours.
@@ -255,7 +257,9 @@ Sur la machine :
 | L'agent de la surveillance     | Service du système `alloy`, `/etc/alloy/config.alloy`, bridé par systemd (étape 5.15) |
 | Les secrets de l'agent         | `/etc/neon-ninja/alloy`, lisible du seul administrateur                               |
 
-Variables du serveur : `DATABASE_URL` (la branche `production`, par le pooler, un secret), `ORIGINES_AUTORISEES=https://neon-ninja-jeu.vercel.app,https://ninja.dendrolag.fr`, `MANDATAIRES_DE_CONFIANCE=1`, `SERVIR_LA_PAGE=non`. `PORT`, `PORT_DES_METRIQUES` (cent ports plus loin, sur `127.0.0.1`, étape 5.15) et `VERSION_DU_JEU` sont posées au démarrage du conteneur.
+Variables du serveur : `DATABASE_URL` (la branche `production`, par le pooler, un secret), `ORIGINES_AUTORISEES=https://neon-ninja-jeu.vercel.app,https://ninja.dendrolag.fr`, `MANDATAIRES_DE_CONFIANCE=1`, `SERVIR_LA_PAGE=non`. `PORT`, `PORT_DES_METRIQUES` (cent ports plus loin, sur `127.0.0.1`, étape 5.15) et `VERSION_DU_JEU` sont posées au démarrage du conteneur. `ADRESSE_D_ECOUTE=127.0.0.1` est posée par l'image (`deploiement/oracle/Dockerfile`, audit de sécurité du 19 novembre 2026) : le serveur n'écoute que la machine, seul Caddy le joint.
+
+**Le Caddyfile ne part pas avec la mise en ligne.** La CI ne touche qu'à `/etc/caddy/amont.caddy`. Un changement de `deploiement/oracle/Caddyfile`, comme les en-têtes HSTS et nosniff ajoutés le 19 novembre 2026, s'applique en relançant `sudo bash installer.sh <clé publique de la CI>` depuis une copie à jour du dossier, sans effet de bord à la relance. Vérifier ensuite : `curl -sI https://serveur.ninja.dendrolag.fr/sante` montre `strict-transport-security`.
 
 ### Le garde-fou contre les factures
 

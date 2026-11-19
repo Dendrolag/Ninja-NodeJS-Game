@@ -27,6 +27,7 @@ import { PARAMETRE_PSEUDO, PREFIXE_JETON_HTTP, validerJeton } from '@neon-ninja/
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
 import express from 'express';
 
+import { cleDAdresse } from '../adresses.js';
 import type { MotifDeRefus, ReponseDeCompte, ServiceDeComptes } from './annuaire.js';
 
 /** Taille maximale d'un corps de requete. Une demande de compte tient en quelques centaines d'octets. */
@@ -324,7 +325,11 @@ function jetonDe(requete: Request): string | undefined {
  * seulement si on lui dit combien de mandataires croire (MANDATAIRES_DE_CONFIANCE,
  * voir serveur.ts). Sans ce reglage, l'en-tete est ignore: un client ne peut pas
  * s'inventer une adresse pour echapper a sa limite.
+ *
+ * L'ADRESSE EST RENDUE SOUS SA CLE DE LIMITE (audit de securite du 19 novembre 2026): une
+ * adresse IPv6 compte pour son reseau de 64 bits, que son abonne peut parcourir a volonte
+ * (adresses.ts). Sans cela, chaque tentative pouvait venir d'une adresse neuve.
  */
 function adresseDe(requete: Request): string {
-  return requete.ip ?? requete.socket.remoteAddress ?? 'inconnue';
+  return cleDAdresse(requete.ip ?? requete.socket.remoteAddress ?? 'inconnue');
 }

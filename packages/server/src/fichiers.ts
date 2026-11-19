@@ -32,7 +32,12 @@
  * l'hebergeur. Le demandeur n'y apprend que sa propre adresse.
  */
 
-import { RACINE_API_COMPTES, RACINE_RESSOURCES, politiqueDeContenu } from '@neon-ninja/shared';
+import {
+  RACINE_API_COMPTES,
+  RACINE_RESSOURCES,
+  entetesDeLaPage,
+  politiqueDeContenu,
+} from '@neon-ninja/shared';
 
 import type { ResumeDuBattement } from '@neon-ninja/shared';
 import type { Express, RequestHandler } from 'express';
@@ -168,12 +173,13 @@ function routeDeSante(
   };
 }
 
+/** Les en-tetes de securite de la page, les memes que ceux que Vercel pose en production. */
+const ENTETES_DE_LA_PAGE = entetesDeLaPage();
+
 /** Pose les en-tetes de securite sur toutes les reponses de fichiers. */
 const entetesDeSecurite: RequestHandler = (_requete, reponse, suite) => {
-  reponse.setHeader('Content-Security-Policy', POLITIQUE_DE_CONTENU);
-  // Un fichier est ce que son type annonce: pas d'interpretation d'un texte
-  // comme un script.
-  reponse.setHeader('X-Content-Type-Options', 'nosniff');
-  reponse.setHeader('Referrer-Policy', 'no-referrer');
+  for (const [nom, valeur] of Object.entries(ENTETES_DE_LA_PAGE)) {
+    reponse.setHeader(nom, valeur);
+  }
   suite();
 };

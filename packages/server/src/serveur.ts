@@ -16,18 +16,25 @@
  */
 
 import { createServer } from 'node:http';
-import type { Server as ServeurHttp } from 'node:http';
+import type { IncomingMessage, Server as ServeurHttp } from 'node:http';
 import type { Socket } from 'node:net';
 
-import type { EvenementsClientVersServeur, EvenementsServeurVersClient } from '@neon-ninja/shared';
+import type {
+  EvenementsClientVersServeur,
+  EvenementsServeurVersClient,
+  LimitesDeConnexion,
+} from '@neon-ninja/shared';
 import type { DefaultEventsMap } from 'socket.io';
 import { Server } from 'socket.io';
 
+import { adresseDuClient, cleDAdresse } from './adresses.js';
 import type { ServiceDeComptes } from './comptes/annuaire.js';
 import { routesDesComptes } from './comptes/routes.js';
 import type { ActiviteDuServeur, DossiersServis } from './fichiers.js';
 import { applicationWeb } from './fichiers.js';
+import { GardeDesConnexions, origineAdmise } from './gardeDesConnexions.js';
 import type { Horloge } from './horloge.js';
+import { horlogeSysteme } from './horloge.js';
 import { ecouterSurUnPortPermis } from './portsPermis.js';
 import { RoomManager } from './RoomManager.js';
 import type { DonneesDeConnexion, ServeurTypee } from './ServeurSocket.js';
@@ -48,6 +55,20 @@ export const PORT_PAR_DEFAUT = 3000;
  * et l'hebergeur laisse bien davantage a un serveur pour s'eteindre.
  */
 export const DELAI_DE_GRACE_A_L_ARRET_MS = 5000;
+
+/**
+ * Taille maximale d'un message montant de Socket.IO, en octets (audit de securite du 19
+ * novembre 2026).
+ *
+ * Socket.IO en accepte un million par defaut, et lit chaque message en entier avant que la
+ * couche jeu ne le refuse: un client pouvait faire lire au serveur un mega-octet par
+ * message. Le plus gros message legitime, une creation de partie avec tous ses reglages,
+ * tient en quelques kilo-octets, et le bulletin de la surveillance en un
+ * (TAILLE_MAXIMALE_DU_BULLETIN). Trente-deux laissent la marge aux messages qu'une
+ * connexion en attente d'une WebSocket envoie groupes dans une seule requete. Au-dela, la
+ * connexion est fermee.
+ */
+export const TAILLE_MAXIMALE_D_UN_MESSAGE = 32 * 1024;
 
 /** Attend que ces promesses aboutissent, mais jamais plus longtemps que ce delai. */
 async function attendreAuPlus(promesses: readonly Promise<void>[], delaiMs: number): Promise<void> {
@@ -122,6 +143,15 @@ export interface OptionsServeur {
    */
   readonly mandatairesDeConfiance?: number;
   /**
+   * Les connexions du jeu permises a une meme adresse: en meme temps, et coup sur coup
+   * (audit de securite du 19 novembre 2026, voir gardeDesConnexions.ts).
+   *
+   * SANS LIMITE PAR DEFAUT, comme les murs et les comptes: les tests, le harnais de
+   * charge et les scenarios de bout en bout ouvrent toutes leurs connexions depuis la meme
+   * machine. Le serveur reel pose LIMITES_CONNEXIONS dans principal.ts.
+   */
+  readonly limitesDeConnexion?: LimitesDeConnexion;
+  /**
    * La version du jeu que ce serveur fait tourner: le commit dont il est construit
    * (etape 5.3). Une page construite d'un autre commit se voit refuser le lien, et
    * la route de sante la donne. Absente par defaut: aucun controle, comme en
@@ -140,6 +170,14 @@ export interface OptionsServeur {
    * PORT_DES_METRIQUES est pose.
    */
   readonly surveillance?: SurveillanceDuJeu;
+  /**
+   * L'adresse sur laquelle ecouter (audit de securite du 19 novembre 2026). Toutes les
+   * interfaces par defaut, comme l'attend un hebergeur qui joint le serveur par son
+   * reseau, Render par exemple. Sur la machine Oracle, 127.0.0.1: seul Caddy, sur la
+   * machine meme, doit pouvoir le joindre, et un serveur joint sans lui croirait un
+   * X-Forwarded-For ecrit par n'importe qui.
+   */
+  readonly adresseDEcoute?: string;
   /**
    * Le port de la route /metriques, sur 127.0.0.1 seulement (etape 5.15). Lu seulement avec
    * la surveillance. Zero laisse le systeme choisir, pour les tests.
@@ -217,6 +255,21 @@ export function creerServeur(options: OptionsServeur = {}): ServeurMonte {
     });
   });
 
+  const garde =
+    options.limitesDeConnexion === undefined
+      ? undefined
+      : new GardeDesConnexions(options.limitesDeConnexion, options.horloge ?? horlogeSysteme);
+  // L'adresse d'une connexion du jeu, sous sa cle de limite: celle que les mandataires de
+  // confiance ont vue (adresses.ts).
+  const cleDeLaConnexion = (requete: IncomingMessage): string =>
+    cleDAdresse(
+      adresseDuClient(
+        requete.socket.remoteAddress,
+        requete.headers['x-forwarded-for'],
+        mandataires,
+      ) ?? 'inconnue',
+    );
+
   const io: ServeurTypee = new Server<
     EvenementsClientVersServeur,
     EvenementsServeurVersClient,
@@ -224,7 +277,37 @@ export function creerServeur(options: OptionsServeur = {}): ServeurMonte {
     DonneesDeConnexion
   >(http, {
     cors: { origin: [...origines] },
+    maxHttpBufferSize: TAILLE_MAXIMALE_D_UN_MESSAGE,
+    // La premiere requete d'une connexion, avant toute autre chose: son origine, puis la
+    // garde de son adresse. Les requetes suivantes d'une connexion admise n'y repassent pas.
+    allowRequest: (requete, decider) => {
+      if (!origineAdmise(requete.headers.origin, requete.headers.host, origines)) {
+        decider("Cette page n'est pas autorisee a joindre le jeu.", false);
+        return;
+      }
+
+      const verdict = garde?.admettre(cleDeLaConnexion(requete)) ?? { admise: true };
+      decider(verdict.admise ? null : verdict.motif, verdict.admise);
+    },
   });
+
+  // La garde compte les connexions d'Engine.IO, qui tiennent chacune une prise reseau, et
+  // les oublie a leur fermeture, quelle qu'en soit la cause.
+  if (garde !== undefined) {
+    io.engine.on(
+      'connection',
+      (connexion: {
+        request: IncomingMessage;
+        once: (evenement: 'close', ecouteur: () => void) => void;
+      }) => {
+        const cle = cleDeLaConnexion(connexion.request);
+        garde.ouverte(cle);
+        connexion.once('close', () => {
+          garde.fermee(cle);
+        });
+      },
+    );
+  }
 
   const jeu = new ServeurSocket({
     io,
@@ -313,7 +396,11 @@ export async function demarrerServeur(
 ): Promise<ServeurMonte> {
   const serveur = creerServeur(options);
 
-  await ecouterSurUnPortPermis(serveur.http, port);
+  await ecouterSurUnPortPermis(
+    serveur.http,
+    port,
+    options.adresseDEcoute === undefined ? {} : { hote: options.adresseDEcoute },
+  );
 
   const surveillance = options.surveillance;
 

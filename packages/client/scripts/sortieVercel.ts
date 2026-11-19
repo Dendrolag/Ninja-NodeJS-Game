@@ -33,7 +33,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { RACINE_RESSOURCES, politiqueDeContenu } from '@neon-ninja/shared';
+import { RACINE_RESSOURCES, entetesDeLaPage } from '@neon-ninja/shared';
 
 import { ADRESSE_CANONIQUE, ALIAS_VERCEL } from './adresses.ts';
 import { DOSSIER_WEB, empaqueterLeClient } from './empaqueter.ts';
@@ -111,11 +111,7 @@ export function configurationVercel(serveurDeJeu: string): ConfigurationVercel {
       },
       {
         src: '/(.*)',
-        headers: {
-          'Content-Security-Policy': politiqueDeContenu(serveurDeJeu),
-          'X-Content-Type-Options': 'nosniff',
-          'Referrer-Policy': 'no-referrer',
-        },
+        headers: { ...entetesDeLaPage(serveurDeJeu) },
         continue: true,
       },
       { handle: 'filesystem' },

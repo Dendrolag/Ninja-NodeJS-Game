@@ -783,4 +783,16 @@ describe('adresse du demandeur', () => {
 
     expect(service.connecter).toHaveBeenCalledWith({}, '203.0.113.7');
   });
+
+  it('rend une adresse IPv6 sous la cle de son reseau de 64 bits', async () => {
+    const service = serviceFactice();
+    const url = await monter({ comptes: service, mandatairesDeConfiance: 1 });
+
+    await requete(url, ROUTES_COMPTES.connexion, {
+      corps: '{}',
+      entetes: { 'X-Forwarded-For': '2001:db8:1:2:aaaa:bbbb:cccc:dddd' },
+    });
+
+    expect(service.connecter).toHaveBeenCalledWith({}, '2001:db8:1:2::/64');
+  });
 });

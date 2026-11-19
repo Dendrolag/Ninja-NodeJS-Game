@@ -11,5 +11,12 @@
 
 serveur.ninja.dendrolag.fr {
 	encode zstd gzip
+	# Un navigateur qui a joint une fois le serveur en https ne le joint plus jamais en
+	# clair, et Caddy ne dit pas ce qu'il est (audit de securite du 19 novembre 2026).
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
 	import /etc/caddy/amont.caddy
 }
