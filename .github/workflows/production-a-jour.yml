@@ -40,8 +40,20 @@ jobs:
         with:
           fetch-depth: 0
 
+      # L'installeur de pnpm interroge le registre npm, sans delai propre: le 3 decembre 2026,
+      # un registre muet l'a laisse attendre 8 minutes, puis l'execution est tombee en echec et
+      # GitHub a envoye un courriel qui masquait le vrai etat de la production. Deux minutes
+      # par essai, deux essais.
       - name: Installer pnpm
+        id: pnpm
         uses: pnpm/action-setup@v6
+        timeout-minutes: 2
+        continue-on-error: true
+
+      - name: Installer pnpm, second essai
+        if: ${{ steps.pnpm.outcome != 'success' }}
+        uses: pnpm/action-setup@v6
+        timeout-minutes: 2
 
       - name: Installer Node
         uses: actions/setup-node@v7
