@@ -239,6 +239,20 @@ describe('lancer', () => {
     await expect(lancer('sh', ['-c', 'exit 3'], archive)).rejects.toThrow(/code 3/u);
   });
 
+  it("ferme l'entree d'un programme qui a fini, pour liberer celui qui l'alimente", async () => {
+    const archive = Readable.from(
+      (function* () {
+        for (let i = 0; i < 64; i += 1) {
+          yield Buffer.alloc(1024 * 1024);
+        }
+      })(),
+    );
+
+    await lancer('sh', ['-c', 'exit 3'], archive).catch(() => undefined);
+
+    expect(archive.destroyed).toBe(true);
+  });
+
   it('rend ce que le programme ecrit', async () => {
     expect(await lancer('sh', ['-c', 'printf bonjour'])).toBe('bonjour');
   });

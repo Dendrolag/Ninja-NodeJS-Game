@@ -243,6 +243,10 @@ export function lancer(
     });
     processus.on('error', rejeter);
     processus.on('close', (code) => {
+      // L'entree n'a plus de lecteur: la fermer libere le programme qui l'alimente (git archive,
+      // bloque sur un tube que personne ne lit, tiendrait sinon tout le script en vie).
+      entree?.destroy();
+
       if (code === 0) {
         resoudre(sortie);
       } else {
@@ -284,8 +288,19 @@ export function machineParSsh(acces: AccesSsh): MachineOracle {
         });
       });
 
+      // Si la machine echoue avant la fin de l'archive, git archive est arrete par la fermeture de
+      // son tube (voir lancer): son code de sortie n'est alors plus a juger.
+      const archiveJugee = fin.then(
+        () => undefined,
+        (erreur: unknown) => erreur,
+      );
+
       await demander(['construire', version], archive.stdout, true);
-      await fin;
+      const erreurDeLArchive = await archiveJugee;
+
+      if (erreurDeLArchive !== undefined) {
+        throw erreurDeLArchive;
+      }
     },
     async actif() {
       return emplacementLu(await demander(['actif']));
