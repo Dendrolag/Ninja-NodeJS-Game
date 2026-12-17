@@ -285,6 +285,20 @@ describe.runIf(baseDisponible())('progression branchee sur la fin de partie', ()
       await laisserPasser();
     });
 
+    /**
+     * L'XP des defis de la semaine que la partie a fait relever a un compte. Elle depend de la
+     * date du jour: une partie de trois minutes en releve selon la semaine, et le defi d'exploit
+     * rapporte 500 XP. Un test qui ne la compte pas casse un jour de l'annee, sans qu'aucun
+     * code n'ait change (CI du 17 decembre 2026).
+     */
+    function xpDesDefisDe(compte: CompteDeTest): number {
+      const recu = recus.get(compte.id);
+
+      return recu?.enregistree === true
+        ? recu.defis.releves.reduce((total, releve) => total + releve.xp, 0)
+        : 0;
+    }
+
     /** La place d'un compte dans le bilan, et ce que les regles lui donnent. */
     function attenduPour(compte: CompteDeTest) {
       const joueur = bilan.joueurs.find((candidat) => candidat.compte?.id === compte.id);
@@ -318,7 +332,10 @@ describe.runIf(baseDisponible())('progression branchee sur la fin de partie', ()
         const { joueur, apres } = attenduPour(compte);
 
         expect(joueur.tempsJoueMs).toBe(180_000);
-        expect(await lireProgression(db(), compte.id)).toMatchObject(apres);
+        expect(await lireProgression(db(), compte.id)).toMatchObject({
+          ...apres,
+          xpTotale: apres.xpTotale + xpDesDefisDe(compte),
+        });
       }
 
       const paliers = [alice, bruno].map((compte) =>
@@ -332,7 +349,8 @@ describe.runIf(baseDisponible())('progression branchee sur la fin de partie', ()
 
       for (const compte of [alice, bruno]) {
         const progression = await lireProgression(db(), compte.id);
-        expect(niveauDeXp(progression?.xpTotale ?? 0)).toBe(2);
+        // Au moins le niveau 2: les defis de la semaine peuvent en ajouter, selon la date.
+        expect(niveauDeXp(progression?.xpTotale ?? 0)).toBeGreaterThanOrEqual(2);
       }
     });
 
@@ -401,11 +419,7 @@ describe.runIf(baseDisponible())('progression branchee sur la fin de partie', ()
           defis: expect.objectContaining({ releves: expect.any(Array) as unknown }) as unknown,
         });
         // L'XP de la partie, et celle des defis qu'elle a peut-etre releves (etape 3.10).
-        const recu = recus.get(compte.id);
-        const xpDesDefis =
-          recu?.enregistree === true
-            ? recu.defis.releves.reduce((total, releve) => total + releve.xp, 0)
-            : 0;
+        const xpDesDefis = xpDesDefisDe(compte);
         expect(apres.xpTotale - DEPART.xpTotale - xpDesDefis).toBe(resultat?.xpGagnee);
       }
 
