@@ -11,6 +11,7 @@ import {
   DELAI_DE_MISE_EN_LIGNE_MS,
   lireLeJournalGit,
   problemesDeLaProduction,
+  secoursALire,
 } from './productionAJour.ts';
 
 const EN_LIGNE = 'a'.repeat(40);
@@ -133,5 +134,24 @@ describe('le journal de git', () => {
       { commit: EN_LIGNE, dateMs: 1_760_000_000_000, fichiers: ['tests/c.test.ts'] },
       { commit: TETE, dateMs: 1_760_000_100_000, fichiers: ['docs/a.md', 'packages/sim/src/b.ts'] },
     ]);
+  });
+});
+
+describe('le secours a lire', () => {
+  it("se lit quand on le demande et qu'il existe", () => {
+    expect(secoursALire(true, 'render', undefined)).toBe(true);
+    expect(secoursALire(true, 'oracle', 'oracle')).toBe(true);
+  });
+
+  it('ne se lit pas quand on ne le demande pas', () => {
+    expect(secoursALire(false, 'render', undefined)).toBe(false);
+  });
+
+  it('ne se lit pas quand la production est inconnue', () => {
+    expect(secoursALire(true, undefined, undefined)).toBe(false);
+  });
+
+  it('ne se lit pas quand il est declare absent: Oracle, secours de Render', () => {
+    expect(secoursALire(true, 'render', 'oracle')).toBe(false);
   });
 });

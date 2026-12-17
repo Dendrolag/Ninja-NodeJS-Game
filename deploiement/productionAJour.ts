@@ -15,7 +15,13 @@
  * production pour qu'une bascule soit possible. Le reveiller toutes les heures userait ses
  * heures gratuites: on ne le lit qu'une fois par jour (VERIFIER_LE_SECOURS=oui).
  *
- * Variables: PAGE_DU_JEU, ORACLE_HOTE, SERVEUR_RENDER, VERIFIER_LE_SECOURS (oui ou non).
+ * UN SECOURS QUI N'EXISTE PLUS N'EST PAS LU. Depuis le 2 decembre 2026, la machine Oracle n'existe
+ * plus: tant qu'elle n'est pas recreee ni retiree du code (decision du porteur du projet en
+ * attente), SECOURS_ABSENT=oracle l'ecarte de la verification. Sans cela, la lecture
+ * quotidienne du secours echouait chaque jour et GitHub envoyait un courriel d'erreur.
+ *
+ * Variables: PAGE_DU_JEU, ORACLE_HOTE, SERVEUR_RENDER, VERIFIER_LE_SECOURS (oui ou non),
+ * SECOURS_ABSENT (oracle, render, ou vide).
  */
 
 import { execFile } from 'node:child_process';
@@ -56,6 +62,18 @@ export interface EtatDeLaProduction {
   readonly maintenantMs: number;
   /** La version du secours, quand on l'a lue: rien s'il n'a pas repondu. */
   readonly secours?: { readonly version: string | undefined };
+}
+
+/**
+ * Faut-il lire le secours: quand on l'a demande, que la production est connue, et que le
+ * secours, l'autre serveur, n'est pas declare absent.
+ */
+export function secoursALire(
+  demande: boolean,
+  production: NomDuServeur | undefined,
+  absent: string | undefined,
+): production is NomDuServeur {
+  return demande && production !== undefined && autreServeur(production) !== absent;
 }
 
 /** Les problemes de la production, ou une liste vide si elle est a jour. */
@@ -153,7 +171,11 @@ async function verifier(): Promise<void> {
     versionEnLigne === undefined
       ? undefined
       : await git(['log', '--name-only', '--format=@%H %ct', `${versionEnLigne}..HEAD`]);
-  const lireLeSecours = process.env['VERIFIER_LE_SECOURS'] === 'oui' && production !== undefined;
+  const lireLeSecours = secoursALire(
+    process.env['VERIFIER_LE_SECOURS'] === 'oui',
+    production,
+    process.env['SECOURS_ABSENT'],
+  );
 
   const problemes = problemesDeLaProduction({
     production,

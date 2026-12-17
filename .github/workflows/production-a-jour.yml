@@ -33,6 +33,9 @@ jobs:
       PAGE_DU_JEU: https://ninja.dendrolag.fr
       ORACLE_HOTE: serveur.ninja.dendrolag.fr
       SERVEUR_RENDER: https://neon-ninja.onrender.com
+      # La machine Oracle n'existe plus depuis le 2 decembre 2026: son secours n'est pas lu.
+      # Retirer cette ligne si la machine est recreee.
+      SECOURS_ABSENT: oracle
       VERIFIER_LE_SECOURS: ${{ (github.event.schedule == '53 5 * * *' || inputs.secours) && 'oui' || 'non' }}
     steps:
       - name: Recuperer le depot
