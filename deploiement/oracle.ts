@@ -211,7 +211,7 @@ export function argumentsSsh(acces: AccesSsh, commande: readonly string[]): read
  * @param entree  Ce qu'il lit sur son entree standard, s'il lit quelque chose.
  * @param afficher Recopie aussi sa sortie a l'ecran, au fil de l'eau.
  */
-function lancer(
+export function lancer(
   programme: string,
   argumentsDuProgramme: readonly string[],
   entree?: Readable,
@@ -224,6 +224,12 @@ function lancer(
     let sortie = '';
 
     if (entree !== undefined && processus.stdin !== null) {
+      // Un programme qui meurt avant d'avoir tout lu (ssh qui n'atteint pas la machine) ferme
+      // son entree: l'ecriture suivante leve EPIPE sur ce flux. Sans ecouteur, l'erreur tuait
+      // tout le script de mise en ligne, secours compris, au lieu de laisser « close » dire
+      // l'echec (CI du 17 decembre 2026, la machine Oracle n'existant plus). L'echec est dit
+      // par le code de sortie, ci-dessous.
+      processus.stdin.on('error', () => undefined);
       entree.pipe(processus.stdin);
     }
 

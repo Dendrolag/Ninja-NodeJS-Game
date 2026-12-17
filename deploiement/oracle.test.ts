@@ -7,6 +7,8 @@
  * service. Ainsi que les arguments de ssh, qui refusent une machine inconnue.
  */
 
+import { Readable } from 'node:stream';
+
 import { describe, expect, it } from 'vitest';
 
 import type { DependancesOracle, Emplacement, MachineOracle } from './oracle.ts';
@@ -15,6 +17,7 @@ import {
   argumentsSsh,
   emplacementLibre,
   emplacementLu,
+  lancer,
   mettreEnLigneSurOracle,
 } from './oracle.ts';
 import type { Rythme } from './patience.ts';
@@ -218,5 +221,25 @@ describe('SOURCES_DE_L_IMAGE', () => {
     for (const absent of ['legacy', 'docs', 'tests']) {
       expect(SOURCES_DE_L_IMAGE).not.toContain(absent);
     }
+  });
+});
+
+describe('lancer', () => {
+  it("rend l'echec d'un programme qui meurt sans lire son entree, sans faire tomber le script", async () => {
+    // ssh qui n'atteint pas la machine: il sort tout de suite, pendant que l'archive s'ecrit.
+    // Sans ecouteur sur son entree, l'EPIPE de l'ecriture tuait le processus entier.
+    const archive = Readable.from(
+      (function* () {
+        for (let i = 0; i < 64; i += 1) {
+          yield Buffer.alloc(1024 * 1024);
+        }
+      })(),
+    );
+
+    await expect(lancer('sh', ['-c', 'exit 3'], archive)).rejects.toThrow(/code 3/u);
+  });
+
+  it('rend ce que le programme ecrit', async () => {
+    expect(await lancer('sh', ['-c', 'printf bonjour'])).toBe('bonjour');
   });
 });
